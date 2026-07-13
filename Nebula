@@ -1,0 +1,304 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local questionText = workspace.Map.Functional.Screen.SurfaceGui.MainFrame.MainGameContainer.MainTxtContainer.QuestionText
+local GameEvent = ReplicatedStorage.Events.GameEvent
+local gsub = string.gsub
+
+local lastAnsweredQuestion = ""
+local isMinimized = false
+local autoAnswerEnabled = false -- Forced OFF
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "NebulaHub"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = PlayerGui
+
+-- Main frame height set to 210 to fit the layout perfectly
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 300, 0, 210)
+MainFrame.Position = UDim2.new(0.5, -150, 0.4, -105)
+MainFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 12)
+UICorner.Parent = MainFrame
+
+local UIGradient = Instance.new("UIGradient")
+UIGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(180, 20, 40)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(110, 20, 120)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 10, 90))
+})
+UIGradient.Rotation = 45
+UIGradient.Parent = MainFrame
+
+local UIStroke = Instance.new("UIStroke")
+UIStroke.Thickness = 2
+UIStroke.Color = Color3.fromRGB(230, 80, 255)
+UIStroke.Transparency = 0.3
+UIStroke.Parent = MainFrame
+
+local Title = Instance.new("TextLabel")
+Title.Name = "Title"
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Position = UDim2.new(0, 0, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "🔮 nebula hub"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 20
+Title.Font = Enum.Font.GothamBold
+Title.TextXAlignment = Enum.TextXAlignment.Center
+Title.Parent = MainFrame
+
+local Divider = Instance.new("Frame")
+Divider.Name = "Divider"
+Divider.Size = UDim2.new(0.9, 0, 0, 2)
+Divider.Position = UDim2.new(0.05, 0, 0, 40)
+Divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+Divider.BackgroundTransparency = 0.6
+Divider.BorderSizePixel = 0
+Divider.Parent = MainFrame
+
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Name = "StatusLabel"
+StatusLabel.Size = UDim2.new(0.9, 0, 0, 50)
+StatusLabel.Position = UDim2.new(0.05, 0, 0, 45)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Text = "Waiting for a question..."
+StatusLabel.TextColor3 = Color3.fromRGB(240, 240, 240)
+StatusLabel.TextSize = 14
+StatusLabel.Font = Enum.Font.GothamMedium
+StatusLabel.TextWrapped = true
+StatusLabel.TextXAlignment = Enum.TextXAlignment.Center
+StatusLabel.TextYAlignment = Enum.TextYAlignment.Center
+StatusLabel.Parent = MainFrame
+
+----------------------------------------------------
+-- DEACTIVATED AUTO ANSWER TOGGLE
+----------------------------------------------------
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Name = "ToggleBtn"
+ToggleBtn.Size = UDim2.new(0.9, 0, 0, 30)
+ToggleBtn.Position = UDim2.new(0.05, 0, 0, 105)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 35) 
+ToggleBtn.Text = "Auto Answer: OFF"
+ToggleBtn.TextColor3 = Color3.fromRGB(120, 120, 120) 
+ToggleBtn.TextSize = 14
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.Active = false 
+ToggleBtn.Selectable = false 
+ToggleBtn.Parent = MainFrame
+
+local ToggleCorner = Instance.new("UICorner")
+ToggleCorner.CornerRadius = UDim.new(0, 6)
+ToggleCorner.Parent = ToggleBtn
+
+----------------------------------------------------
+-- DEACTIVATED DELAY SETTING
+----------------------------------------------------
+local DelayLabel = Instance.new("TextLabel")
+DelayLabel.Name = "DelayLabel"
+DelayLabel.Size = UDim2.new(0.4, 0, 0, 30)
+DelayLabel.Position = UDim2.new(0.05, 0, 0, 145)
+DelayLabel.BackgroundTransparency = 1
+DelayLabel.Text = "Type Delay (s):"
+DelayLabel.TextColor3 = Color3.fromRGB(120, 120, 120) 
+DelayLabel.TextSize = 13
+DelayLabel.Font = Enum.Font.GothamMedium
+DelayLabel.TextXAlignment = Enum.TextXAlignment.Left
+DelayLabel.Parent = MainFrame
+
+local DelayInput = Instance.new("TextBox")
+DelayInput.Name = "DelayInput"
+DelayInput.Size = UDim2.new(0.5, 0, 0, 30)
+DelayInput.Position = UDim2.new(0.45, 0, 0, 145)
+DelayInput.BackgroundColor3 = Color3.fromRGB(25, 25, 25) 
+DelayInput.Text = "0.1" 
+DelayInput.TextColor3 = Color3.fromRGB(120, 120, 120) 
+DelayInput.TextSize = 14
+DelayInput.Font = Enum.Font.GothamBold
+DelayInput.TextEditable = false 
+DelayInput.Active = false 
+DelayInput.Selectable = false
+DelayInput.Parent = MainFrame
+
+local DelayCorner = Instance.new("UICorner")
+DelayCorner.CornerRadius = UDim.new(0, 6)
+DelayCorner.Parent = DelayInput
+
+----------------------------------------------------
+-- BLACKOUT COVER & WARNING LAYER (SPELLED CORRECTLY)
+----------------------------------------------------
+local LockCover = Instance.new("TextButton") 
+LockCover.Name = "LockCover"
+LockCover.Size = UDim2.new(0.92, 0, 0, 80)
+LockCover.Position = UDim2.new(0.04, 0, 0, 100)
+LockCover.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+LockCover.BackgroundTransparency = 0.25 
+LockCover.Text = "⚠️warning: This feature is broken it's unavailable for now" -- Fixed spelling here!
+LockCover.TextColor3 = Color3.fromRGB(255, 90, 90)
+LockCover.TextSize = 13
+LockCover.Font = Enum.Font.GothamBold
+LockCover.TextWrapped = true
+LockCover.AutoButtonColor = false 
+LockCover.ZIndex = 5 
+LockCover.Parent = MainFrame
+
+local LockCorner = Instance.new("UICorner")
+LockCorner.CornerRadius = UDim.new(0, 8)
+LockCorner.Parent = LockCover
+
+local LockStroke = Instance.new("UIStroke")
+LockStroke.Thickness = 1
+LockStroke.Color = Color3.fromRGB(255, 70, 70)
+LockStroke.Transparency = 0.4
+LockStroke.Parent = LockCover
+
+----------------------------------------------------
+-- MINIMIZE ELEMENTS
+----------------------------------------------------
+local MinimizeBtn = Instance.new("TextButton")
+MinimizeBtn.Name = "MinimizeBtn"
+MinimizeBtn.Size = UDim2.new(0, 24, 0, 24)
+MinimizeBtn.Position = UDim2.new(1, -34, 0, 8)
+MinimizeBtn.BackgroundTransparency = 1
+MinimizeBtn.Text = "—"
+MinimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+MinimizeBtn.TextSize = 14
+MinimizeBtn.Font = Enum.Font.GothamBold
+MinimizeBtn.Parent = MainFrame
+
+local LogoIcon = Instance.new("TextButton")
+LogoIcon.Name = "LogoIcon"
+LogoIcon.Size = UDim2.new(0, 55, 0, 55)
+LogoIcon.Position = UDim2.new(0.05, 0, 0.4, 0)
+LogoIcon.BackgroundColor3 = Color3.fromRGB(80, 15, 90)
+LogoIcon.Visible = false 
+LogoIcon.Text = "🔮"
+LogoIcon.TextSize = 28
+LogoIcon.Parent = ScreenGui
+
+local LogoCorner = Instance.new("UICorner")
+LogoCorner.CornerRadius = UDim.new(1, 0)
+LogoCorner.Parent = LogoIcon
+
+local LogoStroke = Instance.new("UIStroke")
+LogoStroke.Thickness = 2
+LogoStroke.Color = Color3.fromRGB(230, 80, 255)
+LogoStroke.Transparency = 0.2
+LogoStroke.Parent = LogoIcon
+
+local function toggleGui()
+    isMinimized = not isMinimized
+    if isMinimized then
+        MainFrame.Visible = false
+        LogoIcon.Visible = true
+    else
+        MainFrame.Visible = true
+        LogoIcon.Visible = false
+    end
+end
+
+MinimizeBtn.MouseButton1Click:Connect(toggleGui)
+LogoIcon.MouseButton1Click:Connect(toggleGui)
+
+----------------------------------------------------
+-- DRAGGING UTILITY
+----------------------------------------------------
+local function setupDrag(guiElement)
+    local dragging = false
+    local dragInput
+    local dragStart
+    local startPos
+
+    local function update(input)
+        local delta = input.Position - dragStart
+        guiElement.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+
+    guiElement.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = guiElement.Position
+            
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    guiElement.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            update(input)
+        end
+    end)
+end
+
+setupDrag(MainFrame)
+setupDrag(LogoIcon)
+
+local function safeEval(str)
+    str = gsub(str, "%s+", "")
+    local left, op, right = string.match(str, "^([%-%d%.]+)([%+%-%*/])([%-%d%.]+)$")
+    
+    if left and op and right then
+        local num1 = tonumber(left)
+        local num2 = tonumber(right)
+        
+        if op == "+" then return num1 + num2 end
+        if op == "-" then return num1 - num2 end
+        if op == "*" then return num1 * num2 end
+        if op == "/" then return num2 ~= 0 and num1 / num2 or nil end
+    end
+    return nil
+end
+
+----------------------------------------------------
+-- PASSIVE SOLVER CORE
+----------------------------------------------------
+questionText:GetPropertyChangedSignal("Text"):Connect(function()
+    local expression = questionText.Text
+    if expression == "" or expression:find("=.+%d") or expression == lastAnsweredQuestion then 
+        return 
+    end
+    
+    local originalQuestion = expression
+    local evalExpression = string.lower(expression)
+    evalExpression = gsub(evalExpression, "=.*$", "")
+    evalExpression = gsub(evalExpression, "x", "*")
+    evalExpression = gsub(evalExpression, "×", "*")
+    
+    StatusLabel.Text = "Solving: " .. evalExpression
+    StatusLabel.TextColor3 = Color3.fromRGB(255, 230, 100)
+    
+    local success, result = pcall(function()
+        return safeEval(evalExpression)
+    end)
+    
+    if success and result then
+        lastAnsweredQuestion = originalQuestion
+        StatusLabel.Text = "✅ Solved!\n" .. evalExpression .. " = " .. tostring(result)
+        StatusLabel.TextColor3 = Color3.fromRGB(150, 255, 150)
+    else
+        StatusLabel.Text = "❌ Failed to parse:\n" .. tostring(evalExpression)
+        StatusLabel.TextColor3 = Color3.fromRGB(255, 150, 150)
+    end
+end)
